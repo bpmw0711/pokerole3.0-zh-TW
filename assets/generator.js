@@ -15,7 +15,7 @@ var v=P.view(sheet,{
   else if(a==='link')P.copyText(location.href,function(ok){v.msg(ok?'已複製連結':'無法複製，請手動選取')});
   else if(a==='print')window.print();
   else if(a==='io')P.dialog({title:'匯入／匯出這隻寶可夢',uploadTitle:nameOf(s),
-   hint:'文字是 <a href="https://pokepast.es/" target="_blank" rel="noopener">pokepast.es</a>（Pokémon Showdown）格式：第一行、特性、性格、招式用英文，Pokerole 專有的能力值、社交、技能等放在另外幾行，匯入時會讀回來。可貼上文字、pokepast.es 網址，或一般 Showdown 隊伍（缺的能力值會依階級隨機配點）。',
+   hint:'文字是 <a href="https://pokepast.es/" target="_blank" rel="noopener">pokepast.es</a> 能顯示的格式：第一行的英文種名是給它找圖用的，其餘（特性、性格、招式、能力值等）都是中文，匯入時會全部讀回來。可貼上文字、pokepast.es 網址，或一般 Showdown 隊伍（缺的能力值會依階級隨機配點）。',
    text:P.toPaste(s),
    imports:[{label:'匯入並取代目前這隻',fn:function(r){push();cur=r.sets[0];back.disabled=false;v.render();return true}}]})}});
 function push(){if(cur){hist.push(JSON.stringify(cur));if(hist.length>30)hist.shift()}back.disabled=!hist.length}
