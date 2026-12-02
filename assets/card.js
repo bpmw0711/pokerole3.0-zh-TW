@@ -131,11 +131,12 @@
   // ───────── 共用小元件 ─────────
   const opt = (v, t, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(t)}</option>`;
   const fld = (l, h, cls) => `<label class="gfld${cls ? ' ' + cls : ''}"><span>${l}</span>${h}</label>`;
-  const pips = (val, cap) => { let s = ''; const n = Math.max(cap, val); for (let i = 0; i < n; i++) s += `<i class="${i < 1 ? 'b' : i < val ? 'a' : ''}"></i>`; return `<span class="pips" aria-hidden="true">${s}</span>`; };
+  // base：起始值；solid：起始值畫實心（只有能力值），社交與技能沒分配時全部是空心
+  const pips = (val, cap, base, solid) => { let s = ''; const n = Math.max(cap, val); for (let i = 0; i < n; i++) s += `<i class="${i < base ? (solid ? 'b' : '') : i < val ? 'a' : ''}"></i>`; return `<span class="pips" aria-hidden="true">${s}</span>`; };
   // 訓練家的數值列：像一張紙，超過上限只標紅、不擋
-  function statRow(path, name, val, cap, min) {
+  function statRow(path, name, val, cap, min, solid) {
     const over = val > cap;
-    return `<div class="gr${over ? ' over' : ''}"><span class="sd-n">${name}</span>${pips(val, cap)}<span class="sd-v">${val} / ${cap}</span>` +
+    return `<div class="gr${over ? ' over' : ''}"><span class="sd-n">${name}</span>${pips(val, cap, min, solid)}<span class="sd-v">${val} / ${cap}</span>` +
       `<button type="button" class="gb" data-act="step" data-path="${path}" data-d="-1"${val <= min ? ' disabled' : ''} aria-label="減少">−</button>` +
       `<button type="button" class="gb" data-act="step" data-path="${path}" data-d="1"${val >= 9 ? ' disabled' : ''} aria-label="增加">+</button></div>`;
   }
@@ -164,7 +165,7 @@
     const skSpent = C.SK_TRAINER.reduce((n, k) => n + t.skills[k], 0);
     const fact = (k, v) => `<div class="fact"><span>${k}</span><b>${v}</b></div>`;
     let h = `<section class="dsec ckfirst"><h3>基本資料</h3><div class="cktop">
-      <button type="button" class="ckavbtn" data-act="avatar" title="換 tracker 用的圖示">${avatarHTML(t, 72)}<span>換圖示</span></button>
+      <button type="button" class="ckavbtn" data-act="avatar" title="換跑團紀錄工具用的圖示">${avatarHTML(t, 72)}<span>換圖示</span></button>
       <div class="gform">
        ${fld('角色名字', `<input data-bind="trainer.name" value="${esc(t.name)}">`)}
        ${fld('玩家', `<input data-bind="trainer.player" value="${esc(t.player)}">`)}
@@ -177,7 +178,7 @@
       </div></div>
       <div class="facts gfacts gsmall">${fact('HP', 4 + t.attr.vit)}${fact('意志', t.attr.ins + 3)}${fact('技能上限', b.cap)}${fact('隊伍', C.party(card).length + ' 隻')}</div>
      </section>`;
-    h += `<div class="gcols"><section class="dsec"><h3>能力值${remark(stSpent, b.st)}</h3>${C.ATTR_TRAINER.map((k) => statRow('trainer.attr.' + k, C.ZH[k], t.attr[k], 5, 1)).join('')}
+    h += `<div class="gcols"><section class="dsec"><h3>能力值${remark(stSpent, b.st)}</h3>${C.ATTR_TRAINER.map((k) => statRow('trainer.attr.' + k, C.ZH[k], t.attr[k], 5, 1, true)).join('')}
       <p class="ge">人類的能力值從 1 開始、最高 5；可分配點數＝年齡＋階級（<a href="rules/create-1.html" target="_blank" rel="noopener">創建角色</a>）。</p></section>
       <section class="dsec"><h3>社交能力值${remark(soSpent, b.so)}</h3>${C.SOC.map((k) => statRow('trainer.social.' + k, C.ZH[k], t.social[k], 5, 1)).join('')}</section></div>`;
     h += `<section class="dsec"><h3>技能<small>上限 ${b.cap}</small>${remark(skSpent, b.sk)}</h3><div class="gskills">${SKG_T.map(([g, ks]) => `<div><h5>${g}</h5>${ks.map((k) => statRow('trainer.skills.' + k, C.ZH[k], t.skills[k], b.cap, 0)).join('')}</div>`).join('')}</div></section>`;
@@ -185,7 +186,7 @@
       <p class="ge">主袋的道具不能在戰鬥中使用；置物口袋的可以（<a href="rules/create-6.html" target="_blank" rel="noopener">訓練家角色卡</a>）。</p></section>`;
     h += `<section class="dsec"><h3>道館徽章盒<button type="button" class="clear rr" data-act="add" data-list="trainer.badges">＋徽章</button></h3>${listInputs('trainer.badges', t.badges, '徽章名稱')}</section>`;
     h += `<section class="dsec"><h3>背景</h3><textarea class="gnote" data-bind="trainer.background" rows="5" placeholder="角色的過往、目標與動機">${esc(t.background)}</textarea></section>`;
-    h += customHTML('trainer.custom', t.custom, '原書沒有的欄位（例如房規的修整日、登記地區）放這裡；tracker 不會讀。');
+    h += customHTML('trainer.custom', t.custom, '原書沒有的欄位（例如房規的修整日、登記地區）放這裡；跑團紀錄工具不會讀。');
     h += `<section class="dsec"><h3>備註</h3><textarea class="gnote" data-bind="trainer.note" rows="2">${esc(t.note)}</textarea></section>`;
     pane.innerHTML = h;
   }
@@ -587,8 +588,7 @@
   function openAvatar() {
     const t = card.trainer;
     const grid = (list) => list.map(([f, z]) => `<button type="button" class="ckpick${t.avatar === 'showdown:' + f ? ' on' : ''}" data-av="${esc(f)}" title="${esc(z || f)}"><img src="${T.base}${esc(f)}.png" alt="${esc(z || f)}" loading="lazy" referrerpolicy="no-referrer"><span>${esc(z || f)}</span></button>`).join('');
-    const d = showDialog('tracker 用的圖示', `<p class="ge">這是跑團紀錄工具（tracker）裡棋子用的小圖示，只存在角色資料裡，不會畫在卡面上。</p>
-      <div class="ckbtns"><button type="button" class="clear" data-x="upload">上傳圖片（縮成 128px）</button><button type="button" class="clear" data-x="none">不用圖示</button><input type="search" id="ckavq" placeholder="搜尋 Showdown 訓練家圖（英文檔名或中文）" aria-label="搜尋"></div>
+    const d = showDialog('跑團紀錄工具用的圖示', `      <div class="ckbtns"><button type="button" class="clear" data-x="upload">上傳圖片（縮成 128px）</button><button type="button" class="clear" data-x="none">不用圖示</button><input type="search" id="ckavq" placeholder="搜尋 Showdown 訓練家圖（英文檔名或中文）" aria-label="搜尋"></div>
       <div class="ckpicks" id="ckpicks">${grid(T.featured)}</div><p class="ge">圖片來自 Pokémon Showdown，需要網路才看得到。</p>`);
     d.addEventListener('click', (e) => {
       const b = e.target.closest('[data-av],[data-x]'); if (!b) return;
