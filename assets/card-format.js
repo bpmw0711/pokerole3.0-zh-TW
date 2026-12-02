@@ -114,19 +114,6 @@
   C.party = (k) => k.pokemon.filter((p) => p.place === 'party');
   C.box = (k) => k.pokemon.filter((p) => p.place === 'box');
 
-  // ── 文字碼（備用的救援路）：JSON → deflate → base64url，前面加 PKR1:
-  const b64 = {
-    enc: (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
-    dec: (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; },
-  };
-  const pipe = async (u8, stream) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer());
-  C.toCode = async (card) => 'PKR1:' + b64.enc(await pipe(new TextEncoder().encode(JSON.stringify(card)), new CompressionStream('deflate-raw')));
-  C.fromCode = async (code) => {
-    const m = String(code).trim().match(/^PKR1:([A-Za-z0-9_-]+)$/);
-    if (!m) throw new Error('不是角色卡文字碼（應以 PKR1: 開頭）');
-    return C.normCard(JSON.parse(new TextDecoder().decode(await pipe(b64.dec(m[1]), new DecompressionStream('deflate-raw')))));
-  };
-
   if (typeof module !== 'undefined' && module.exports) module.exports = C;
   root.PKCARD = C;
 })(typeof window !== 'undefined' ? window : globalThis);

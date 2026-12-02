@@ -1,4 +1,4 @@
-// 角色卡頁：編輯訓練家與寶可夢、讀卡（圖片卡／舊試算表／文字碼）、下載圖片卡。
+// 角色卡頁：編輯訓練家與寶可夢、讀卡（角色卡圖片／pokepast 文字／舊試算表）、下載圖片卡。
 // 格式在 card-format.js，PNG 區塊在 card-png.js，舊試算表在 card-xlsx.js；寶可夢的編輯畫面沿用 pkcore.js（和隨機產生器相同）。
 (function () {
   'use strict';
@@ -85,7 +85,6 @@
      <button type="button" class="gbtn" data-act="download">下載圖片卡</button>
      <div class="ckbtns">
       <button type="button" class="clear" data-act="open">讀取檔案</button>
-      <button type="button" class="clear" data-act="code">文字碼</button>
       <button type="button" class="clear" data-act="check">檢查是否合規</button>
       <button type="button" class="clear" data-act="new">開新卡</button>
      </div>
@@ -97,14 +96,14 @@
      <label class="ckzoom">縮放<input type="range" id="ckzoom" min="1" max="4" step="0.01" value="1"></label>
      <p class="ge">卡面是直式 2:3。上傳後在預覽上拖動對準位置。沒有上傳時，卡面用名字的第一個字。</p>
     </div>
-    <p class="ge">可以讀取的檔案：圖片角色卡（.png）、舊的試算表角色卡（Google 試算表「檔案 → 下載 → Microsoft Excel」存成的 .xlsx）。在 Discord 傳卡請用<b>附件</b>直接上傳圖片檔，不要截圖；LINE 要用「檔案」傳送，否則卡片裡的資料會被刪掉。</p>
+    <p class="ge">可以讀取的檔案：角色卡圖片（.png）、pokepast 文字（.txt，加進寶可夢）、舊的試算表角色卡（Google 試算表「檔案 → 下載 → Microsoft Excel」存成的 .xlsx）。在 Discord 傳卡請用<b>附件</b>直接上傳圖片檔，不要截圖；LINE 要用「檔案」傳送，否則卡片裡的資料會被刪掉。</p>
    </aside>
    <div class="ckr">
     <div class="tabs" id="cktabs" role="tablist"></div>
     <div id="ckpane"></div>
    </div>
   </div>
-  <input type="file" id="ckfile" accept=".png,.xlsx,image/png" hidden>
+  <input type="file" id="ckfile" accept=".png,.xlsx,.txt,image/png,text/plain" hidden>
   <input type="file" id="ckimg" accept="image/*" hidden>
   <input type="file" id="ckicon" accept="image/*" hidden>`;
   const pane = $('#ckpane'), tabsEl = $('#cktabs'), msgEl = $('.ckmsg');
@@ -211,6 +210,7 @@
     if (!selId && card.pokemon.length) selId = card.pokemon[0].id;
     pane.innerHTML = `<div class="cklist" id="cklist"></div>
      <div class="ckadd"><input id="ckadd" list="ckdex" placeholder="新增寶可夢：輸入名稱或編號" aria-label="新增寶可夢"><datalist id="ckdex"></datalist><button type="button" class="clear" data-act="addmon">新增</button></div>
+     <div class="ckbtns"><button type="button" class="clear" data-act="paste">貼上 pokepast 文字</button><button type="button" class="clear" data-act="copyparty">複製隊伍的 pokepast 文字</button><a class="clear" href="data/generator.html">到隨機產生器</a></div>
      <div id="ckedit"></div>`;
     $('#ckdex').innerHTML = D.map((x) => `<option value="${esc(x.z || x.n)}">${esc('#' + x.num + ' ' + x.n)}</option>`).join('');
     renderList(); renderEditor();
@@ -246,7 +246,8 @@
       view = P.view(box, {
         get: () => sheets.get(p.id),
         change: (s, kind) => { fromSheet(s, p); if (kind === 'render') renderList(); else { const b = $(`#cklist [data-id="${p.id}"] b`); if (b) b.textContent = monName(p); } changed(); },
-        tools: [],
+        tools: [['pp', '複製 pokepast 文字']],
+        action: (a) => { if (a === 'pp') copyPaste([p], ' ' + monName(p) + ' '); },
       });
       toSheet(p); view.render();
     }
@@ -365,7 +366,8 @@
     if (a === 'artclear') { art = ''; card.art.crop = null; syncZoom(); changed(); return; }
     if (a === 'new') { if (hasContent() && !confirm('開新卡會清掉目前編輯中的角色卡（沒下載的部分會不見），確定嗎？')) return; setCard(C.blankCard(), ''); tab = 'trainer'; render(); msg('已開新卡'); return; }
     if (a === 'download') { download(); return; }
-    if (a === 'code') { openCode(); return; }
+    if (a === 'paste') { openPaste(); return; }
+    if (a === 'copyparty') { copyPaste(C.party(card), '隨身隊伍'); return; }
     if (a === 'check') { openCheck(); return; }
   }
   function focusLast(list) { const els = pane.querySelectorAll(`[data-bind^="${list.replace(/^mon\./, 'mon.')}."]`); if (els.length) els[els.length - (list.endsWith('custom') || /bag/.test(list) ? 2 : 1)].focus(); }
@@ -399,7 +401,8 @@
         if (hasContent() && card.id !== r.card.id && !confirm(`讀入「${f.name}」會取代目前編輯中的角色卡，確定嗎？`)) return;
         setCard(r.card, r.art); render(); msg(`已讀入 ${card.trainer.name || '角色卡'}`); return;
       }
-      msg('看不懂這個檔案：請選圖片角色卡（.png）或試算表（.xlsx）', 6000);
+      if (/\.txt$/i.test(f.name) || /^text\//.test(f.type)) { addPasteText(new TextDecoder().decode(u8)); return; }
+      msg('看不懂這個檔案：請選角色卡圖片（.png）、pokepast 文字（.txt）或舊試算表（.xlsx）', 6000);
     } catch (err) { msg('讀取失敗：' + err.message, 8000); }
   }
   $('#ckfile').addEventListener('change', (e) => { readFile(e.target.files[0]); e.target.value = ''; });
@@ -562,7 +565,7 @@
       document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
       changed(false); msg(`已下載 ${fname}`);
     } catch (err) {
-      if (err && err.name === 'SecurityError') showDialog('這裡沒辦法下載圖片卡', `<p>你是直接開啟電腦裡的檔案（網址是 <code>file://</code> 開頭），瀏覽器不允許把圖鑑圖片畫進要下載的圖片裡。</p><p>請改用線上版：<a href="https://bpmw0711.github.io/pokerole3.0-zh-TW/card.html" target="_blank" rel="noopener">bpmw0711.github.io/pokerole3.0-zh-TW/card.html</a>。編輯到一半的資料可以先按「文字碼」複製，到線上版再貼上。</p>`);
+      if (err && err.name === 'SecurityError') showDialog('這裡沒辦法下載圖片卡', `<p>你是直接開啟電腦裡的檔案（網址是 <code>file://</code> 開頭），瀏覽器不允許把圖鑑圖片畫進要下載的圖片裡。</p><p>請改用線上版：<a href="https://bpmw0711.github.io/pokerole3.0-zh-TW/card.html" target="_blank" rel="noopener">bpmw0711.github.io/pokerole3.0-zh-TW/card.html</a>。寶可夢可以先「複製 pokepast 文字」，到線上版再貼上。</p>`);
       else msg('下載失敗：' + (err && err.message), 8000);
     }
   }
@@ -601,24 +604,57 @@
     });
   }
 
-  async function openCode() {
-    let code = '';
-    try { code = await C.toCode(card); } catch (e) { code = ''; }
-    const d = showDialog('文字碼', `<p class="ge">圖片卡的資料遺失時（例如圖片被重新壓縮），可以用文字碼救回來。文字碼不含卡面圖片。</p>
-      <textarea class="gnote" id="ckcode" rows="6" spellcheck="false">${esc(code)}</textarea>`,
-      '<button type="button" class="clear" data-x="copy">複製</button><button type="button" class="gbtn" data-x="load">讀入貼上的文字碼</button>');
-    d.addEventListener('click', async (e) => {
-      const b = e.target.closest('[data-x]'); if (!b) return;
-      const ta = $('#ckcode', d);
-      if (b.dataset.x === 'copy') P.copyText(ta.value, (ok) => msg(ok ? '已複製文字碼' : '無法複製，請手動選取'));
-      if (b.dataset.x === 'load') {
-        try {
-          const k = await C.fromCode(ta.value);
-          if (hasContent() && card.id !== k.id && !confirm('讀入文字碼會取代目前編輯中的角色卡，確定嗎？')) return;
-          setCard(k, card.id === k.id ? art : ''); closeDialog(); render(); msg('已讀入文字碼');
-        } catch (err) { msg(err.message, 6000); }
-      }
+  // ───────── pokepast 文字（寶可夢的交換格式）─────────
+  function monFromSheet(s, place) {
+    const p = C.blankPokemon(place);
+    fromSheet(s, p);
+    return p;
+  }
+  // 把 pkcore 的角色卡物件加進卡片：隊伍有空位就進隊伍，滿了放箱子
+  function addSheets(list) {
+    let last = null, toBox = 0;
+    list.forEach((s) => {
+      const place = C.party(card).length < 6 ? 'party' : 'box';
+      if (place === 'box') toBox++;
+      last = monFromSheet(s, place); card.pokemon.push(last); card = C.normCard(card);
     });
+    if (last) selId = last.id;
+    return toBox;
+  }
+  function addPasteText(text) {
+    const r = P.fromPaste(text);
+    if (!r.sets.length) { msg(r.errs.length ? r.errs.join('；') : '沒有讀到寶可夢，請確認是 pokepast 文字', 6000); return false; }
+    const toBox = addSheets(r.sets);
+    tab = 'pokemon'; render(); changed();
+    const extra = r.warns.concat(r.errs);
+    msg(`已加入 ${r.sets.length} 隻寶可夢${toBox ? `（${toBox} 隻放進箱子）` : ''}` + (extra.length ? '。注意：' + extra.join('；') : ''), extra.length ? 9000 : 3200);
+    return true;
+  }
+  function openPaste() {
+    const d = showDialog('貼上 pokepast 文字', `<p class="ge">從隨機產生器、戰場紀錄板或別人那裡拿到的 pokepast 文字，貼上後加進這張角色卡（不會取代現有的寶可夢）。一次可以貼好幾隻。</p>
+      <textarea class="gnote" id="ckpaste" rows="10" spellcheck="false" placeholder="例如：&#10;青嵐 (Mienfoo)&#10;特性: 精神力&#10;階級: 2 (新手級)&#10;- 拍擊"></textarea>`,
+      '<button type="button" class="gbtn" data-x="add">加入寶可夢</button>');
+    $('#ckpaste', d).focus();
+    d.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-x]'); if (!b) return;
+      if (addPasteText($('#ckpaste', d).value)) closeDialog();
+    });
+  }
+  const sheetsOf = (list) => list.filter((p) => dexOf(p) >= 0).map((p) => toSheet(p));
+  function copyPaste(list, what) {
+    const ss = sheetsOf(list);
+    if (!ss.length) { msg('沒有可以複製的寶可夢'); return; }
+    P.copyText(P.toPasteTeam(ss), (ok) => msg(ok ? `已複製${what}的 pokepast 文字` : '無法複製，請手動選取'));
+  }
+  // 隨機產生器的「加入我的角色卡」：把寶可夢放在 localStorage，這裡開頁時收進來
+  function takeInbox() {
+    let box = [];
+    try { box = JSON.parse(localStorage.getItem('pk-card-inbox') || '[]'); localStorage.removeItem('pk-card-inbox'); } catch (e) { return; }
+    const ok = box.filter((s) => P.valid(s));
+    if (!ok.length) return;
+    const toBox = addSheets(ok);
+    tab = 'pokemon'; changed();
+    msg(`已從隨機產生器加入 ${ok.length} 隻${toBox ? '（隊伍已滿，放進箱子）' : ''}`, 5000);
   }
 
   // ───────── 合規檢查（只提示，不擋）─────────
@@ -681,6 +717,8 @@
 
   // ───────── 開始 ─────────
   if (!loadDraft()) card = C.blankCard();
+  if (location.hash === '#pokemon') tab = 'pokemon';
+  takeInbox();
   syncZoom(); render(); drawSoon();
   window.addEventListener('beforeunload', () => { clearTimeout(saveT); try { localStorage.setItem(DRAFT, JSON.stringify(card)); } catch (e) { /* 無所謂 */ } });
   // 給除錯用
