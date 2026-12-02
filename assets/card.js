@@ -131,7 +131,7 @@
   // ───────── 共用小元件 ─────────
   const opt = (v, t, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(t)}</option>`;
   const fld = (l, h, cls) => `<label class="gfld${cls ? ' ' + cls : ''}"><span>${l}</span>${h}</label>`;
-  // base：起始值；solid：起始值畫實心（只有能力值），社交與技能沒分配時全部是空心
+  // base：起始值；solid：起始值畫實心。能力值與社交起始 1（實心），技能起始 0；圓點填滿的數量就是數值
   const pips = (val, cap, base, solid) => { let s = ''; const n = Math.max(cap, val); for (let i = 0; i < n; i++) s += `<i class="${i < base ? (solid ? 'b' : '') : i < val ? 'a' : ''}"></i>`; return `<span class="pips" aria-hidden="true">${s}</span>`; };
   // 訓練家的數值列：像一張紙，超過上限只標紅、不擋
   function statRow(path, name, val, cap, min, solid) {
@@ -180,7 +180,7 @@
      </section>`;
     h += `<div class="gcols"><section class="dsec"><h3>能力值${remark(stSpent, b.st)}</h3>${C.ATTR_TRAINER.map((k) => statRow('trainer.attr.' + k, C.ZH[k], t.attr[k], 5, 1, true)).join('')}
       <p class="ge">人類的能力值從 1 開始、最高 5；可分配點數＝年齡＋階級（<a href="rules/create-1.html" target="_blank" rel="noopener">創建角色</a>）。</p></section>
-      <section class="dsec"><h3>社交能力值${remark(soSpent, b.so)}</h3>${C.SOC.map((k) => statRow('trainer.social.' + k, C.ZH[k], t.social[k], 5, 1)).join('')}</section></div>`;
+      <section class="dsec"><h3>社交能力值${remark(soSpent, b.so)}</h3>${C.SOC.map((k) => statRow('trainer.social.' + k, C.ZH[k], t.social[k], 5, 1, true)).join('')}</section></div>`;
     h += `<section class="dsec"><h3>技能<small>上限 ${b.cap}</small>${remark(skSpent, b.sk)}</h3><div class="gskills">${SKG_T.map(([g, ks]) => `<div><h5>${g}</h5>${ks.map((k) => statRow('trainer.skills.' + k, C.ZH[k], t.skills[k], b.cap, 0)).join('')}</div>`).join('')}</div></section>`;
     h += `<section class="dsec"><h3>背包</h3><div class="ckbags">${C.BAGS.map((bk) => bagHTML(bk)).join('')}</div>
       <p class="ge">主袋的道具不能在戰鬥中使用；置物口袋的可以（<a href="rules/create-6.html" target="_blank" rel="noopener">訓練家角色卡</a>）。</p></section>`;
