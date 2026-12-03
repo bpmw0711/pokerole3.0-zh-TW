@@ -176,7 +176,7 @@
        ${fld('角色概念', `<input data-bind="trainer.concept" value="${esc(t.concept)}" placeholder="職業或定位">`)}
        ${fld('金錢', `<input data-bind="trainer.money" data-num="1" inputmode="numeric" value="${esc(t.money)}">`)}
       </div></div>
-      <div class="facts gfacts gsmall">${fact('HP', 4 + t.attr.vit)}${fact('意志', t.attr.ins + 3)}${fact('技能上限', b.cap)}${fact('隊伍', C.party(card).length + ' 隻')}</div>
+      <div class="facts gfacts gsmall">${fact('HP', 4 + t.attr.vit + (t.rank >= 7 ? 3 : 0))}${fact('意志', t.attr.ins + 3 + (t.rank >= 7 ? 3 : 0))}${fact('技能上限', b.cap)}${fact('隊伍', C.party(card).length + ' 隻')}</div>
      </section>`;
     h += `<div class="gcols"><section class="dsec"><h3>能力值${remark(stSpent, b.st)}</h3>${C.ATTR_TRAINER.map((k) => statRow('trainer.attr.' + k, C.ZH[k], t.attr[k], 5, 1, true)).join('')}
       <p class="ge">人類的能力值從 1 開始、最高 5；可分配點數＝年齡＋階級（<a href="rules/create-1.html" target="_blank" rel="noopener">創建角色</a>）。</p></section>
