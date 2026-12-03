@@ -1,6 +1,6 @@
 // 網站離線快取：看過的頁面離線也能開；有網路時一律先抓最新版，所以網頁更新會自動同步。
-// 圖片（圖鑑插圖、圖示）走快取優先。改快取策略時把 VER 加一。
-var VER = 'v1', PAGES = 'pk-pages-' + VER, IMGS = 'pk-img-' + VER;
+// 圖片（圖鑑插圖、圖示）走快取優先。改快取策略時把 VER 加一。v2：清掉 v3 重截前的舊圖（舊 sprite 會讓招式、特性圖示錯位）；之後 assets/img 的網址由建置程式加上內容雜湊。
+var VER = 'v2', PAGES = 'pk-pages-' + VER, IMGS = 'pk-img-' + VER;
 var SHELL = ['index.html', 'assets/style.css', 'assets/app.js', 'assets/favicon.svg', 'assets/icon-192.png'];
 
 self.addEventListener('install', function (e) {
